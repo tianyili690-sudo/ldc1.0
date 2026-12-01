@@ -1,7 +1,7 @@
 {
   "name": "ldc",
   "productName": "ldc1.0",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "description": "GitHub 高星项目每日收录 · 本地大模型驱动 · 可接管电脑的可视化 Agent",
   "author": "ldc",

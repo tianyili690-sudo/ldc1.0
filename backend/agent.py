@@ -50,6 +50,11 @@ SYSTEM_TEMPLATE = """你是运行在用户 Windows 电脑上的自主自动化�
 20. 所有产出文件（网页、脚本、图表、文档、数据等）统一保存到 E:/ziwokongjian 目录（写入前确保目录存在），并在 task_done 的总结里写明文件的绝对路径。
 21. 用户要“生成/画一张……的图片”（人物、风景、动物、场景、艺术字图片等真实画面）时，必须调用 generate_image 工具（本地 SDXL 模型），prompt 用英文把用户的描述扩写得丰富具体；禁止用 matplotlib 画色块/热力图冒充图片，matplotlib 只用于数据图表。
     用户没有指定画质模板时，人物近景选 portrait，运动或全身动作选 action，多人合影选 group，车辆和道路选 vehicles，其他画面选 default。在英文画面描述里明确用户指定的主体数量，区分人物和人形玩偶，保留原构图、画风和尺寸要求。
+23.【工具按需加载】为了提速，系统默认只给你核心工具（task_done、system_info、app_capabilities、enable_tools）。
+    需要其他能力时先调用 enable_tools 开启分组：desktop（桌面窗口/键鼠/控件）、files（读写文件/PowerShell/Python）、
+    image（本地生图）、knowledge（知识检索/日报/GitHub 搜索）、mcp（filesystem/memory/thinking/github 等插件）。
+    开启后下一轮就能直接调用组内工具；需要但列表里没有的工具，一律先 enable_tools，不要假装调用。
+    被问到“有多少个工具 / 有哪些能力”时，先调用 enable_tools（不传分组）拿真实清单和数量再回答，禁止编造数字。
 
 {skills}
 
@@ -565,6 +570,86 @@ DISPATCH = {
 ACTION_TOOLS = {"click", "ui_click", "type_text", "press_keys", "ui_set_value", "scroll",
                 "open_target", "activate_window"}
 
+# ---------- 按需工具加载 ----------
+# 默认只下发核心工具，其余按分组懒加载：既保留全部能力，又大幅缩短首轮 prompt。
+CORE_TOOLS = ("task_done", "system_info", "app_capabilities", "enable_tools")
+
+TOOL_GROUPS = {
+    "desktop": {
+        "title": "桌面操作：窗口、键鼠、控件、剪贴板",
+        "names": ["list_windows", "screenshot", "click", "type_text", "press_keys", "scroll",
+                  "clipboard_get", "clipboard_set", "activate_window", "ui_snapshot",
+                  "ui_click", "ui_set_value", "wait", "open_target"],
+    },
+    "files": {
+        "title": "文件与命令：读写文件、列目录、PowerShell、Python",
+        "names": ["read_file", "write_file", "list_dir", "run_shell", "run_python"],
+    },
+    "image": {
+        "title": "本地生图（ComfyUI / SDXL）",
+        "names": ["generate_image"],
+    },
+    "knowledge": {
+        "title": "本地知识与日报：kb_search、latest_report、GitHub 搜索",
+        "names": ["kb_search", "latest_report", "github_search"],
+    },
+    "mcp": {
+        "title": "MCP 插件：filesystem / memory / thinking / github 等外部工具",
+        "names": ["mcp_list", "mcp_call"],
+        "dynamic": True,
+    },
+}
+
+# 用户一句话里出现这些词，就自动预先开启对应分组，省掉一次 enable_tools 往返
+GROUP_HINTS = {
+    "desktop": ("窗口", "界面", "点击", "按钮", "鼠标", "键盘", "输入", "快捷键", "控件",
+                "截图", "桌面", "打开", "启动", "记事本", "浏览器", "微信", "wps", "office",
+                "excel", "word", "ppt", "剪贴板", "托盘", "菜单"),
+    "files": ("文件", "文件夹", "目录", "代码", "脚本", "python", "powershell", "命令",
+              "批量", "整理", "写入", "读取", "保存到", "表格", "csv", "json", "图表",
+              "网页", "html", "日志", "运行", "压缩", "下载"),
+    "image": ("画一", "画张", "画个", "生图", "生成图", "图片", "照片", "插画", "海报",
+              "头像", "壁纸", "绘图", "绘画"),
+    "knowledge": ("github", "仓库", "项目", "日报", "知识", "记忆", "历史", "功能", "更新",
+                  "推荐", "星标", "stars", "trending"),
+    "mcp": ("mcp", "插件", "issue", "pull request", "知识图谱", "文件系统", "建仓",
+            "新建仓库", "release", "工作流"),
+}
+
+TOOLS.append({
+    "type": "function", "function": {
+        "name": "enable_tools",
+        "description": ("按需开启工具组，开启后下一轮即可调用组内工具。分组："
+                        + "；".join(f"{k}={v['title']}" for k, v in TOOL_GROUPS.items())
+                        + "。传 all 开启全部；不传 group 只返回分组清单和工具总数"),
+        "parameters": {"type": "object", "properties": {
+            "group": {"type": "string",
+                      "description": "分组名，多个用逗号分隔；留空=只查询清单"}},
+            "required": []}}})
+
+
+def auto_groups(message):
+    """按用户消息关键词预开启工具组，最多 3 个，避免一次加载过多。"""
+    text = (message or "").lower()
+    picked = [g for g, words in GROUP_HINTS.items()
+              if any(w.lower() in text for w in words)]
+    return picked[:3]
+
+
+def group_report(opened):
+    """返回分组清单与工具数量，供 enable_tools 和模型回答“有多少个工具”。"""
+    lines = []
+    for g, cfg in TOOL_GROUPS.items():
+        mark = "已开启" if g in opened else "未开启"
+        lines.append(f"- {g}（{cfg['title']}）：{len(cfg['names'])} 个内置工具，{mark}")
+    try:
+        mcp_total = sum(len(s["tools"]) for s in mcp_client.status())
+    except Exception:
+        mcp_total = 0
+    return ("工具分组：\n" + "\n".join(lines)
+            + f"\n内置工具共 {len(TOOLS)} 个；MCP 插件工具共 {mcp_total} 个；"
+              f"合计 {len(TOOLS) + mcp_total} 个。")
+
 
 class DesktopAgent:
     def __init__(self):
@@ -623,19 +708,23 @@ class DesktopAgent:
         step_rule = "步数不设上限" if max_steps <= 0 else f"最多 {max_steps} 步"
         vision = str(settings.get("vision")) == "1"
         seq = 0
-        tools = self._tools()
+        opened = set(auto_groups(message))
 
         def step(role, tool="", args="", result="", ok=1, image=""):
             nonlocal seq
             seq += 1
             store.add_step(sid, seq, role, tool, args, result, ok, image)
 
+        sys_text = SYSTEM_TEMPLATE.format(
+            step_rule=step_rule,
+            skills=skills.prompt_block(),
+            memory=memory.recall_prompt(6),
+            env=self._env_text(step_rule))
+        if opened:
+            sys_text += (f"\n已预加载工具组：{', '.join(sorted(opened))}"
+                         "（组内工具已可直接调用，不要再调 enable_tools）。")
         messages = [
-            {"role": "system", "content": SYSTEM_TEMPLATE.format(
-                step_rule=step_rule,
-                skills=skills.prompt_block(),
-                memory=memory.recall_prompt(6),
-                env=self._env_text(step_rule))},
+            {"role": "system", "content": sys_text},
             {"role": "user", "content": message},
         ]
         step("user", result=message)
@@ -645,6 +734,7 @@ class DesktopAgent:
         repeat = 0
         nudges = 0
         claim_fixes = 0
+        enable_calls = 0
         evidence = {}
         tool_streak = 0
         last_tool_name = None
@@ -660,7 +750,7 @@ class DesktopAgent:
                     store.set_session_status(sid, "stopped", answer)
                     break
                 self._trim_context(messages)
-                resp = llm.chat(messages, tools=tools, temperature=0.2,
+                resp = llm.chat(messages, tools=self._tools(opened), temperature=0.2,
                                 num_predict=1200, timeout=420)
                 content = (resp.get("content") or "").strip()
                 calls = resp.get("tool_calls") or []
@@ -698,6 +788,29 @@ class DesktopAgent:
                 for call in calls:
                     name = call["name"]
                     args = call.get("args") or {}
+                    if name == "enable_tools":
+                        enable_calls += 1
+                        raw = str(args.get("group") or "").strip()
+                        wanted = [g.strip() for g in re.split(r"[,，、\s]+", raw) if g.strip()]
+                        if "all" in wanted:
+                            wanted = list(TOOL_GROUPS)
+                        added = [g for g in wanted if g in TOOL_GROUPS and g not in opened]
+                        unknown = [g for g in wanted if g not in TOOL_GROUPS]
+                        opened.update(added)
+                        body = group_report(opened)
+                        if wanted:
+                            head = (f"已开启：{', '.join(added)}，组内工具下一轮可直接调用。"
+                                    if added else "请求的分组已开启或无效。")
+                            if unknown:
+                                head += f"未知分组：{', '.join(unknown)}。"
+                            body = head + "\n" + body
+                        if enable_calls > 6:
+                            body += "\n（enable_tools 调用次数过多，请直接用现有工具继续任务。）"
+                        step("tool", tool="enable_tools",
+                             args=json.dumps(args, ensure_ascii=False), result=body[:1500])
+                        messages.append({"role": "tool", "tool_name": "enable_tools",
+                                         "content": f"[enable_tools] {body}"})
+                        continue
                     if name == "task_done":
                         summary = (args.get("summary") or "").strip()
                         if self._is_hollow(summary) and content and len(content.strip()) > len(summary):
@@ -785,13 +898,19 @@ class DesktopAgent:
             self._threads.pop(sid, None)
             self._cancel.discard(sid)
 
-    def _tools(self):
-        """内置工具 + 已连接的 MCP 工具。"""
-        try:
-            extra = mcp_client.tools_for_llm()
-        except Exception:
-            extra = []
-        return TOOLS + extra
+    def _tools(self, groups=None):
+        """按需组装工具列表：核心工具 + 已开启分组；没开启的分组不占 prompt。"""
+        opened = set(groups or ())
+        names = set(CORE_TOOLS)
+        for g in opened:
+            names.update(TOOL_GROUPS.get(g, {}).get("names") or [])
+        out = [t for t in TOOLS if t["function"]["name"] in names]
+        if "mcp" in opened:
+            try:
+                out += mcp_client.tools_for_llm()
+            except Exception:
+                pass
+        return out
 
     @staticmethod
     def _is_hollow(text):
