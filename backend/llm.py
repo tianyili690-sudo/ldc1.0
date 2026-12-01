@@ -166,13 +166,18 @@ def _connection_for_work(configured):
                     and time.monotonic() - _CACHE["ts"] < _CACHE_TTL):
                 return connection
         connection = _probe_connections(configured)
-        if not connection[0]:
-            try:
-                started = configured.rsplit(":", 1)[-1] == STRATA_PORT and _ensure_strata()
-                if started or _ensure_llama_server():
+        strata_wanted = configured.rsplit(":", 1)[-1] == STRATA_PORT
+        try:
+            if strata_wanted and connection[0] != configured:
+                # 配置的是 Strata 却落到备用服务：优先把 Strata 拉回来，
+                # 否则只要 Ollama 还活着就会一直困在回退模型上。
+                if _ensure_strata():
                     connection = _probe_connections(configured)
-            except OSError:
-                pass
+            if not connection[0]:
+                if _ensure_llama_server():
+                    connection = _probe_connections(configured)
+        except OSError:
+            pass
         with _CACHE_LOCK:
             if generation == _CACHE["generation"]:
                 _CACHE.update(connection=connection, configured=configured, ts=time.monotonic())

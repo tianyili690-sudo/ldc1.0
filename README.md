@@ -27,11 +27,11 @@
 
 ## 安装（推荐）
 
-1. 到 [Releases](https://github.com/tianyili690-sudo/ldc1.0/releases) 下载 `ldc1.0-Setup-1.0.3.exe`，双击安装（可自选目录，自动创建桌面快捷方式）
+1. 到 [Releases](https://github.com/tianyili690-sudo/ldc1.0/releases) 下载 `ldc1.0-Setup-1.0.4.exe`，双击安装（可自选目录，自动创建桌面快捷方式）
 2. 安装完成后，运行仓库里的 `setup/install-deps.ps1`（右键 → 使用 PowerShell 运行），脚本会自动安装本地模型服务 Ollama 并拉取默认模型
 3. 打开 ldc1.0 即可使用
 
-> 也可以下载免安装版 `ldc1.0-1.0.3-portable.exe`，双击直接运行。
+> 也可以下载免安装版 `ldc1.0-1.0.4-portable.exe`，双击直接运行。
 
 本地生图为可选项，需要另行安装 ComfyUI 与 SDXL 模型（体积较大，未随包分发）。
 
@@ -50,7 +50,7 @@ npm start
 npm run dist
 ```
 
-产物位于 `dist/`：`ldc1.0-1.0.3-portable.exe`、`ldc1.0-Setup-1.0.3.exe`。
+产物位于 `dist/`：`ldc1.0-1.0.4-portable.exe`、`ldc1.0-Setup-1.0.4.exe`。
 
 ## 目录结构
 
