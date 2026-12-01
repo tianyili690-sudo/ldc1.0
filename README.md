@@ -1,5 +1,7 @@
 # ldc1.0
 
+<img src="electron/icon.png" width="120" alt="ldc1.0">
+
 本地大模型驱动的桌面 Agent：每日自动收录 GitHub 高星项目并生成中文日报，同时可以直接操作你的 Windows 电脑完成日常任务。
 
 ## 功能
