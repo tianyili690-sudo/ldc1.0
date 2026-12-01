@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitHub 高星项目 Agent</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">LDC</div>
+      <div>
+        <div class="brand-name">ldc1.0</div>
+        <div class="brand-sub">本地大模型 · 每日收录</div>
+      </div>
+    </div>
+    <nav class="nav" id="nav">
+      <button class="nav-item active" data-view="dashboard"><span class="ico">◈</span>概览</button>
+      <button class="nav-item" data-view="reports"><span class="ico">▤</span>每日报告</button>
+      <button class="nav-item" data-view="repos"><span class="ico">★</span>项目库</button>
+      <button class="nav-item" data-view="agent"><span class="ico">⌘</span>接管电脑</button>
+      <button class="nav-item" data-view="images"><span class="ico" aria-hidden="true">▧</span>识图与改图</button>
+      <button class="nav-item" data-view="memory"><span class="ico">◉</span>记忆与错误</button>
+      <button class="nav-item" data-view="settings"><span class="ico">⚙</span>设置</button>
+    </nav>
+    <div class="side-footer">
+      <div class="status-dot" id="side-status">连接本地服务…</div>
+      <button class="btn primary small" id="btn-run">立即收录</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="view-title">概览</h1>
+        <p class="sub" id="view-sub">每日自动收录 GitHub 高星项目，由本地大模型生成中文日报</p>
+      </div>
+      <div class="top-actions">
+        <span class="badge" id="llm-badge">模型检测中…</span>
+        <span class="badge ghost" id="token-badge">Token 未配置</span>
+        <span class="badge ghost" id="schedule-badge">定时未开启</span>
+      </div>
+    </header>
+
+    <!-- 概览 -->
+    <section id="view-dashboard" class="view active">
+      <div class="grid-4">
+        <div class="card stat accent">
+          <div class="label">收录项目</div>
+          <div class="value" id="s-total">0</div>
+          <div class="foot">去重后的累计项目数</div>
+        </div>
+        <div class="card stat green">
+          <div class="label">今日新增</div>
+          <div class="value" id="s-new">0</div>
+          <div class="foot">今天首次入库的项目</div>
+        </div>
+        <div class="card stat">
+          <div class="label">累计星标</div>
+          <div class="value" id="s-stars">0</div>
+          <div class="foot">已收录项目星标总和</div>
+        </div>
+        <div class="card stat warn">
+          <div class="label">记忆 / 错误</div>
+          <div class="value" id="s-mem">0<small id="s-err">/ 0</small></div>
+          <div class="foot">沉淀经验 / 累计错误</div>
+        </div>
+      </div>
+      <div class="cols-2">
+        <div>
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">今日日报<span class="hint" id="dash-report-date"></span></div>
+              <button class="btn small" id="btn-open-report">查看全文</button>
+            </div>
+            <div id="dash-report-summary" class="muted small">暂无日报，点击左下角「立即收录」生成第一份。</div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div class="card-title">语言分布</div><span class="hint">按项目数量</span></div>
+            <div id="dash-langs" class="bars"></div>
+          </div>
+        </div>
+        <div>
+          <div class="card">
+            <div class="card-head"><div class="card-title">今日热度榜</div><span class="hint">今日新增 star</span></div>
+            <div id="dash-hot" class="list"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div class="card-title">最近运行</div><span class="hint">采集与生成记录</span></div>
+            <div id="dash-runs" class="list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 报告 -->
+    <section id="view-reports" class="view">
+      <div class="report-shell">
+        <div class="card report-list" id="report-list">
+          <div class="empty">加载中…</div>
+        </div>
+        <div class="card report-body">
+          <div id="report-body" class="md"><div class="empty">从左侧选择一份日报查看全文</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 项目库 -->
+    <section id="view-repos" class="view">
+      <div class="toolbar">
+        <input id="repo-search" class="input grow" placeholder="搜索项目名或描述…">
+        <select id="repo-lang" class="select"><option value="">全部语言</option></select>
+        <select id="repo-sort" class="select">
+          <option value="stars">按星标排序</option>
+          <option value="growth">按今日热度</option>
+          <option value="new">按收录时间</option>
+          <option value="name">按名称</option>
+        </select>
+        <button class="btn small" id="repo-refresh">刷新</button>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <div class="table-scroll">
+          <table class="table">
+            <thead>
+              <tr><th style="width:34%">项目</th><th>语言</th><th>星标</th><th>今日 +</th><th>首次收录</th></tr>
+            </thead>
+            <tbody id="repo-body"><tr><td colspan="5"><div class="empty">加载中…</div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 接管电脑 -->
+    <section id="view-agent" class="view">
+      <div class="warn-banner">
+        <span>⚠</span>
+        <span><b>完全自主执行模式</b>：模型可直接操作鼠标键盘、执行 PowerShell、读写文件，不会逐步询问确认。所有动作实时记录在右侧轨迹与「记忆与错误」中，可随时点击「停止」中断。</span>
+      </div>
+      <div class="agent-shell">
+        <div class="card chat-card">
+          <div class="chat-log" id="chat-log">
+            <div class="msg agent">
+              <div class="who">ldc1.0 Agent</div>
+              <div class="bubble">我已接入本地大模型，并且可以直接操作这台电脑。你可以直接下指令，例如：
+· 打开记事本，把今天的日期写进去并保存到桌面
+· 看看现在打开了哪些窗口，把浏览器切到前台
+· 在 D 盘建一个 backup 文件夹，把下载目录里的 pdf 复制进去</div>
+            </div>
+          </div>
+          <div class="chat-image-preset">
+            <label for="chat-image-preset">生图模板</label>
+            <select class="select" id="chat-image-preset">
+              <option value="">自动</option>
+              <option value="portrait">自然人像</option>
+              <option value="action">全身运动</option>
+              <option value="group">多人合照</option>
+              <option value="vehicles">车辆与道路</option>
+            </select>
+          </div>
+          <div class="chat-compose">
+            <textarea id="chat-input" placeholder="描述你想让电脑完成的任务（Enter 发送，Shift+Enter 换行）"></textarea>
+            <button class="btn primary" id="btn-send">执行</button>
+            <button class="btn danger" id="btn-stop" disabled>停止</button>
+            <button class="btn ghost" id="btn-newchat" title="清空当前对话，开始全新会话">新对话</button>
+          </div>
+        </div>
+        <div class="card trace-card">
+          <div class="trace-head">
+            <div class="card-title">执行轨迹</div>
+            <span class="badge ghost" id="trace-status">空闲</span>
+          </div>
+          <div class="trace-body" id="trace-body"><div class="empty">暂无执行记录</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 识图与改图 -->
+    <section id="view-images" class="view">
+      <div class="image-workspace">
+        <div class="image-pane">
+          <div class="image-pane-head">
+            <h2>原图</h2>
+            <input id="image-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+            <button class="btn small" type="button" id="image-choose">选择图片</button>
+          </div>
+          <div class="image-preview" id="image-source-preview" aria-label="原图预览">
+            <p class="empty" id="image-source-empty">PNG、JPEG 或 WebP</p>
+            <div class="image-stage" id="image-source-stage" hidden>
+              <img id="image-original" alt="原图" draggable="false">
+              <canvas id="image-mask" aria-label="局部改图选区" hidden></canvas>
+            </div>
+          </div>
+          <p class="image-meta" id="image-source-meta"></p>
+          <div id="image-mask-tools" hidden>
+            <div class="image-brush-row">
+              <label for="image-brush-size">画笔</label>
+              <input id="image-brush-size" type="range" min="8" max="100" value="32">
+              <output id="image-brush-value" for="image-brush-size">32 px</output>
+              <button class="btn small" type="button" id="image-mask-clear" disabled>清空选区</button>
+            </div>
+            <p class="image-meta" id="image-mask-note">未涂抹时编辑整张图。涂抹可指定局部区域。</p>
+          </div>
+        </div>
+        <div class="image-pane">
+          <div class="image-pane-head">
+            <div class="image-modes" role="group" aria-label="图片操作">
+              <button type="button" data-image-mode="analyze" aria-pressed="true" aria-controls="image-analyze-tools">识图</button>
+              <button type="button" data-image-mode="edit" aria-pressed="false" aria-controls="image-edit-tools">改图</button>
+            </div>
+          </div>
+          <div class="image-toolset" id="image-analyze-tools">
+            <div class="field">
+              <label for="image-instruction">想了解什么（可选）</label>
+              <textarea class="textarea" id="image-instruction" maxlength="2000" placeholder="例如：描述主体、构图和光线"></textarea>
+            </div>
+            <div class="image-actions">
+              <button class="btn primary" type="button" id="image-analyze" disabled>开始识图</button>
+            </div>
+            <div class="field">
+              <label for="image-analysis">识图结果</label>
+              <textarea class="textarea" id="image-analysis" rows="6" placeholder="识图完成后，可在这里修改描述"></textarea>
+            </div>
+            <div class="image-actions">
+              <button class="btn small" type="button" id="image-use-analysis" disabled>用作改图提示</button>
+            </div>
+          </div>
+          <div class="image-toolset" id="image-edit-tools" hidden>
+            <div class="field">
+              <label for="image-edit-prompt">改图提示</label>
+              <textarea class="textarea" id="image-edit-prompt" rows="4" maxlength="2000" placeholder="例如：把背景换成清晨的草地，保留人物的衣着和姿势"></textarea>
+            </div>
+            <div class="field">
+              <label for="image-edit-preset">改图类型</label>
+              <select class="select" id="image-edit-preset">
+                <option value="general">通用</option>
+                <option value="portrait">人像</option>
+                <option value="group">多人合照</option>
+                <option value="vehicles">车辆与道路</option>
+              </select>
+            </div>
+            <div class="image-actions">
+              <button class="btn primary" type="button" id="image-edit" disabled>开始改图</button>
+            </div>
+          </div>
+          <p class="image-status" id="image-status" role="status" aria-live="polite" hidden></p>
+        </div>
+      </div>
+      <div class="image-pane image-result" id="image-result" hidden>
+        <div class="image-pane-head">
+          <h2>改图结果</h2>
+          <a class="btn small" id="image-download" download>下载图片</a>
+        </div>
+        <div class="image-preview"><img id="image-result-preview" alt="改图结果"></div>
+        <p class="image-meta" id="image-result-meta" hidden></p>
+      </div>
+    </section>
+
+    <!-- 记忆与错误 -->
+    <section id="view-memory" class="view">
+      <div class="cols-2">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">错误记录<span class="hint">每次失败的原始现场</span></div>
+            <button class="btn small danger" id="btn-clear-errors">清空</button>
+          </div>
+          <div id="error-list" style="max-height:64vh;overflow:auto"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div class="card-title">记忆库<span class="hint">自动蒸馏 + 手工补录</span></div></div>
+          <textarea id="mem-input" class="textarea" placeholder="补录一条经验，例如：截图坐标要按虚拟桌面偏移换算；点击前先激活窗口…"></textarea>
+          <div class="field-row" style="margin-top:8px">
+            <button class="btn small primary" id="btn-add-mem">写入记忆</button>
+            <span class="tiny muted">记忆会自动注入日报与接管电脑的系统提示词</span>
+          </div>
+          <div id="mem-list" style="max-height:48vh;overflow:auto;margin-top:10px"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 设置 -->
+    <section id="view-settings" class="view">
+      <div class="cols-2 wide-right">
+        <div class="card">
+          <div class="card-head"><div class="card-title">运行状态</div><span class="hint">实时</span></div>
+          <div id="set-status" class="kv"></div>
+        </div>
+        <div>
+          <div class="card">
+            <div class="card-head"><div class="card-title">GitHub 与采集</div></div>
+            <div class="form-grid">
+              <div class="field" style="grid-column:1/-1">
+                <label>GitHub Token</label>
+                <div class="field-row">
+                  <input id="set-token" class="input grow" type="password" placeholder="粘贴 Personal Access Token（无需勾选任何写权限）">
+                  <button class="btn small" id="btn-test-token">测试</button>
+                </div>
+                <div class="tip" id="token-tip">匿名额度 60 次/小时；填写 Token 后 5000 次/小时，可补齐项目标签与创建时间。</div>
+              </div>
+              <div class="field">
+                <label>单次收录数量</label>
+                <input id="set-max" class="input" type="number" min="3" max="30">
+              </div>
+              <div class="field">
+                <label>新项目最低星标</label>
+                <input id="set-min" class="input" type="number" min="10">
+              </div>
+              <div class="field" style="grid-column:1/-1">
+                <label>HTTP 代理（可选，留空自动探测系统代理）</label>
+                <input id="set-proxy" class="input" placeholder="http://127.0.0.1:7892">
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div class="card-title">模型与自动化</div></div>
+            <div class="form-grid">
+              <div class="field">
+                <label>本地模型名称</label>
+                <input id="set-model" class="input" list="model-list">
+                <datalist id="model-list"></datalist>
+                <div class="tip" id="model-tip"></div>
+              </div>
+              <div class="field">
+                <label>模型服务地址（留空自动探测）</label>
+                <input id="set-host" class="input" placeholder="127.0.0.1:11435">
+              </div>
+              <div class="field">
+                <label>每日自动收录时间</label>
+                <input id="set-time" class="input" type="time">
+              </div>
+              <div class="field">
+                <label>接管电脑最大步数（0 = 不限）</label>
+                <input id="set-steps" class="input" type="number" min="0" max="9999">
+              </div>
+              <div class="field">
+                <label>每日自动收录</label>
+                <label class="switch"><input id="set-auto" type="checkbox"> 每天到点自动执行</label>
+              </div>
+              <div class="field">
+                <label>开机自启</label>
+                <label class="switch"><input id="set-autostart" type="checkbox"> 随系统启动</label>
+              </div>
+              <div class="field">
+                <label>截图回传模型</label>
+                <label class="switch"><input id="set-vision" type="checkbox"> 启用视觉模型时勾选</label>
+              </div>
+            </div>
+            <div class="field-row" style="margin-top:16px">
+              <button class="btn primary" id="btn-save-settings">保存设置</button>
+              <button class="btn" id="btn-run2">立即收录一次</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">MCP 工具服务器<span class="hint">外部工具并入对话，提问时可直接调用</span></div>
+              <span class="badge ghost" id="mcp-badge">未连接</span>
+            </div>
+            <div class="form-grid">
+              <div class="field" style="grid-column:1/-1">
+                <label>服务器配置（JSON 数组）</label>
+                <textarea id="set-mcp" class="textarea" rows="6" style="font-family:Consolas,monospace;font-size:12px"
+                  placeholder='[{"name":"filesystem","command":"npx","args":["-y","@modelcontextprotocol/server-filesystem","C:\\"]}]'></textarea>
+                <div class="tip">工具名以 <b>mcp__服务器名__工具名</b> 出现在对话中；已预置 self（本应用自带能力，可作为 MCP 服务器被其他客户端调用）。</div>
+              </div>
+              <div class="field">
+                <label>启用 MCP</label>
+                <label class="switch"><input id="set-mcp-enabled" type="checkbox"> 连接并在对话中暴露工具</label>
+              </div>
+              <div class="field">
+                <label>操作</label>
+                <div class="field-row">
+                  <button class="btn small primary" id="btn-mcp-save">保存并重连</button>
+                  <button class="btn small" id="btn-mcp-reload">重连</button>
+                  <button class="btn small" id="btn-mcp-test">测试服务器</button>
+                </div>
+              </div>
+            </div>
+            <div id="mcp-list" style="margin-top:10px"></div>
+            <div class="tip" style="margin-top:8px">让其他客户端（Claude / Cursor）接管本机：命令 <b>python</b>，参数 <b>backend/mcp_server.py</b>（stdio MCP 服务器，已内置 18 个工具）。</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="lightbox" id="lightbox"><img src="" alt="截图"></div>
+<script src="/app.js"></script>
+</body>
+</html>

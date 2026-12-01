@@ -1,0 +1,69 @@
+{
+  "name": "ldc",
+  "productName": "ldc1.0",
+  "version": "1.0.0",
+  "private": true,
+  "description": "GitHub 高星项目每日收录 · 本地大模型驱动 · 可接管电脑的可视化 Agent",
+  "author": "ldc",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "backend": "python backend/app.py --port 8765",
+    "dist": "electron-builder --win portable",
+    "dist:dir": "electron-builder --win dir",
+    "run:dir": "dist\\win-unpacked\\ldc1.0.exe"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.ldc.agent",
+    "electronDist": "build/electron-dist",
+    "productName": "ldc1.0",
+    "copyright": "ldc1.0",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "backend",
+        "to": "backend",
+        "filter": ["**/*", "!__pycache__/**"]
+      },
+      {
+        "from": "ui",
+        "to": "ui"
+      },
+      {
+        "from": "build/python",
+        "to": "python",
+        "filter": ["**/*", "!__pycache__/**"]
+      },
+      {
+        "from": "build/default-data",
+        "to": "default-data"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "portable": {
+      "artifactName": "ldc1.0-${version}-portable.exe",
+      "requestExecutionLevel": "user"
+    },
+    "asar": true,
+    "compression": "maximum"
+  }
+}

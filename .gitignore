@@ -1,0 +1,20 @@
+# 依赖与构建产物
+node_modules/
+dist/
+build/electron-dist/
+build/python/
+build/default-data/
+__pycache__/
+*.pyc
+
+# 本地数据（含数据库、报告、密钥，禁止提交）
+data/
+StarRadarData/
+*.db
+*.db-journal
+*.log
+
+# 系统文件
+.DS_Store
+Thumbs.db
+desktop.ini
