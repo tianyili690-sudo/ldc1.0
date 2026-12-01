@@ -22,6 +22,16 @@
 | 本地模型 | Ollama / llama.cpp / Strata（OpenAI 兼容） |
 | 生图 | ComfyUI + SDXL-Turbo |
 
+## 安装（推荐）
+
+1. 到 [Releases](https://github.com/tianyili690-sudo/ldc1.0/releases) 下载 `ldc1.0-Setup-1.0.1.exe`，双击安装（可自选目录，自动创建桌面快捷方式）
+2. 安装完成后，运行仓库里的 `setup/install-deps.ps1`（右键 → 使用 PowerShell 运行），脚本会自动安装本地模型服务 Ollama 并拉取默认模型
+3. 打开 ldc1.0 即可使用
+
+> 也可以下载免安装版 `ldc1.0-1.0.1-portable.exe`，双击直接运行。
+
+本地生图为可选项，需要另行安装 ComfyUI 与 SDXL 模型（体积较大，未随包分发）。
+
 ## 运行
 
 开发模式：
@@ -31,20 +41,13 @@ npm install
 npm start
 ```
 
-打包免安装版：
+打包（便携版 + 安装版）：
 
 ```bash
 npm run dist
 ```
 
-产物位于 `dist/ldc1.0-1.0.0-portable.exe`，双击即用，数据保存在 exe 同目录的 `StarRadarData` 文件夹。
-
-## 配置
-
-首次启动后在「设置」页填写：
-
-- **模型服务**：本地 Ollama（默认 `http://127.0.0.1:11434`）或任意 OpenAI 兼容服务
-- **GitHub Token**：用于高星项目采集（仅需 `repo` 读权限）
+产物位于 `dist/`：`ldc1.0-1.0.1-portable.exe`、`ldc1.0-Setup-1.0.1.exe`。
 
 ## 目录结构
 
@@ -52,5 +55,13 @@ npm run dist
 electron/    桌面主进程
 ui/          前端界面
 backend/     Python 后端（采集、Agent、工具、生图）
+setup/       依赖安装脚本（Ollama + 默认模型）
 build/       打包资源（图标、内置运行时）
 ```
+
+## 配置
+
+首次启动后在「设置」页填写：
+
+- **模型服务**：本地 Ollama（默认 `http://127.0.0.1:11434`）或任意 OpenAI 兼容服务
+- **GitHub Token**：用于高星项目采集（仅需 `repo` 读权限）

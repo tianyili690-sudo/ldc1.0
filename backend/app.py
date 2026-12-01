@@ -455,7 +455,7 @@ def serve(port):
     if httpd is None:
         raise SystemExit(f"端口 {port}-{port + 11} 均被占用")
     print(f"TRAE_AGENT_PORT={chosen}", flush=True)
-    print(f"GitHub 高星项目 Agent 已启动：http://127.0.0.1:{chosen}", flush=True)
+    print(f"ldc1.0 已启动：http://127.0.0.1:{chosen}", flush=True)
     mcp_client.ensure_ready()
     threading.Thread(target=scheduler_loop, daemon=True).start()
     try:

@@ -47,7 +47,7 @@ function createWindow() {
     minHeight: 680,
     show: false,
     backgroundColor: '#080c12',
-    title: 'ldc1.0 · GitHub 高星项目 Agent',
+    title: 'ldc1.0',
     icon: path.join(__dirname, 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -222,7 +222,7 @@ function createTray() {
   let image = nativeImage.createFromPath(iconPath);
   if (image.isEmpty()) image = nativeImage.createEmpty();
   tray = new Tray(image);
-  tray.setToolTip('ldc1.0 · GitHub 高星项目 Agent');
+  tray.setToolTip('ldc1.0 · 本地大模型桌面 Agent');
   const menu = Menu.buildFromTemplate([
     { label: '打开主界面', click: () => { if (mainWindow) { mainWindow.show(); mainWindow.focus(); } } },
     {

@@ -1,7 +1,7 @@
 {
   "name": "ldc",
   "productName": "ldc1.0",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "GitHub 高星项目每日收录 · 本地大模型驱动 · 可接管电脑的可视化 Agent",
   "author": "ldc",
@@ -10,6 +10,7 @@
     "start": "electron .",
     "backend": "python backend/app.py --port 8765",
     "dist": "electron-builder --win portable",
+    "dist:setup": "electron-builder --win nsis",
     "dist:dir": "electron-builder --win dir",
     "run:dir": "dist\\win-unpacked\\ldc1.0.exe"
   },
@@ -55,9 +56,25 @@
         {
           "target": "portable",
           "arch": ["x64"]
+        },
+        {
+          "target": "nsis",
+          "arch": ["x64"]
         }
       ],
       "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ldc1.0",
+      "uninstallDisplayName": "ldc1.0",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "ldc1.0-Setup-${version}.exe"
     },
     "portable": {
       "artifactName": "ldc1.0-${version}-portable.exe",
